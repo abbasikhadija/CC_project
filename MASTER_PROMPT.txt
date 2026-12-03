@@ -1,0 +1,152 @@
+<spec>
+@SPEC.md
+SPEC.md is the source of truth for StoryScript: tokens, grammar, 17 semantic rules, error codes and resolved decisions D1–D15. If you find a contradiction or a case it does not settle, list it in your plan with a suggested simple default instead of choosing silently.
+</spec>
+
+<context>
+We are a group of 2–3 third-year CS students building the lab implementation of StoryScript, a mini language for choose-your-own-adventure stories, for our Compiler Construction course. Repo: github.com/abbasikhadija/CC_project.
+The lab is marked on: correct compiler phases that handle valid and invalid inputs; an easy-to-use interface with clear input/output and meaningful presentation of results and errors; a live demo of normal, boundary and invalid test cases where we explain our decisions and answer questions; and a clear division of work where every member understands their part. Marks go to actual functionality, usability, understanding and individual contribution, not to appearance or number of features. The submission must be complete, runnable source that matches the demo.
+So the goal is a small, correct, readable compiler with a clear interface, with each phase in its own folder so one member can own it and explain every line.
+</context>
+
+<stack>
+- Node 22 LTS: add .nvmrc containing 22 and "engines": { "node": ">=22.12" } in package.json, because Vitest and Mermaid need Node 22.12+.
+- Vite with the vanilla-ts template and plain TypeScript, no UI framework, so every member can read the DOM code.
+- CodeMirror 6 (codemirror, @codemirror/lint, @codemirror/language with StreamLanguage for highlighting), because it is small, works offline and shows our diagnostics as gutter markers and underlines.
+- Mermaid installed from npm and bundled, because the lab may have no internet.
+- Vitest for unit tests, and vite-plugin-singlefile so npm run build produces one dist/index.html that opens by double-click.
+- Install with --save-exact so teammates and the lab PC get identical versions.
+These are the only dependencies; if you think another one is needed, propose it in the plan with a reason.
+</stack>
+
+<constraints>
+- Write the lexer and the recursive-descent parser by hand, with one parse function per grammar nonterminal, named after it (parseChoiceStmt for choiceStmt), because the lab tests our understanding of these phases.
+- Keep src/lexer, src/parser, src/semantic and src/interpreter free of DOM code, so Vitest runs them in Node and each phase can be demonstrated on its own.
+- Comments: this deliberately overrides any habit of minimal comments. Start every file with a short header saying which compiler phase it belongs to and what goes in and comes out. Give every function a one- or two-line comment saying what it does and why. Where code implements a production or a rule, cite it, e.g. // choiceStmt → "choice" STRING "->" ID guard? ";" or // rule 13. Write for a second-year student, because each of us must explain our part line by line in a viva.
+- Keep the code student-level: plain names, plain loops and switch statements, small functions, files of roughly 300 lines or fewer. Use a class only where it makes state clearer (the lexer and parser cursors).
+- Keep solutions minimal: build what SPEC.md and this prompt ask for and nothing more. Write helpers only when they are used more than once, design for the current requirements only, and add error handling only for situations that can actually occur. The right amount of complexity is the minimum that makes every phase correct and explainable.
+- Write general solutions that work for every valid and invalid input SPEC.md describes, not just the example files. Tests verify correctness; they do not define the solution, so never special-case an example. If a test or the spec looks wrong, tell us instead of working around it.
+- Keep the CodeMirror highlighter in src/ui/highlight.ts, separate from the graded lexer, with a comment saying it only colours text, so nobody confuses the two in the viva. Highlight the 25 keywords from SPEC.md.
+- Bundle everything into the app with static imports (no backend, CDN links, dynamic import() or web workers), because the build must run offline from file://.
+- Leave git commits to us: after each milestone, the member who owns that phase reviews it and commits it from their own branch, so the history shows real individual contribution.
+</constraints>
+
+<architecture>
+Layout (one folder per phase):
+  SPEC.md, PROGRESS.md, README.md, CLAUDE.md, index.html, vite.config.ts, package.json, .nvmrc, tsconfig.json
+  src/shared/       types.ts (Token, Diagnostic, Phase, Severity), diagnostics.ts (make/format helpers, caret line, similar-name hint)
+  src/lexer/        lexer.ts, lexer.test.ts
+  src/parser/       ast.ts, parser.ts, parser.test.ts
+  src/semantic/     analyzer.ts (symbol table and checks), sceneGraph.ts (edges and BFS), semantic.test.ts
+  src/interpreter/  interpreter.ts, interpreter.test.ts
+  src/compile.ts    runs the phases in order with the D13 gating and returns CompileResult
+  src/ui/           main.ts, editor.ts, highlight.ts, views.ts (tokens, AST, symbols, problems), graph.ts, play.ts, style.css
+  examples/         valid/, boundary/, invalid/lexical/, invalid/syntax/, invalid/semantic/, invalid/runtime/  (*.story)
+  tests/examples.test.ts   runs every example against its expectation header
+  docs/             TEST_CASES.md, TEAM.md, screenshots/
+
+Contracts (write these first; phases talk only through them):
+  Token { type, lexeme, value?, line, col, length }  1-based line and col; the token list always ends with EOF.
+  Diagnostic { phase: "lexical" | "syntax" | "semantic" | "runtime", severity: "error" | "warning" | "info", code (from SPEC.md, e.g. "E02"), message, hint?, line, col, length }
+  AST nodes { kind, line, col, ... } following the grammar. Keep the Token for every name reference (scene name, choice/goto target, speaker, item, variable) and the operator Token on Binary nodes, so errors underline exactly the name or operator.
+  CompileResult { tokens, ast | null, symbols: SymbolRow[], graph | null, diagnostics sorted by line then col, phases: { lexer, parser, semantic } each "ok" | "errors" | "skipped", canRun }
+  Interpreter: createStory(ast, opts?: { random?: () => number }) returns { start(): View, choose(index): View }
+  View { scene, lines, choices: { index, text }[], ending?: "win" | "lose" | "neutral", error?: Diagnostic, variables, inventory, path }
+  The UI reads only CompileResult and View.
+</architecture>
+
+<phases>
+Lexer
+- Track line and col for every token by remembering where the current line starts. Use maximal munch for -> == != <= >= and for keywords versus identifiers (scenery is an identifier).
+- On L01–L03, record a Diagnostic, consume at least one character so the loop always advances, and keep scanning so one run lists every lexical error. Report an unterminated string at its opening quote and resume on the next line.
+
+Parser
+- Recursive descent with helpers peek, previous, advance, check, match and expect(type, what). Messages name what was expected and what was found: "expected `->` after choice text but found `lake`"; at the end of input say "end of file".
+- Report a missing ; (P02) at the end of the previous token on its own line, then continue as if it were present.
+- Panic-mode recovery: catch a ParseError per statement and per declaration or scene, then synchronize by skipping to just after ;, or to the next statement keyword, }, scene, ending, var, character, item or EOF. Stop on an identifier only when the token after it is : or =, because a bare identifier is usually part of the broken statement. Always advance at least one token. Every loop over a block also stops at EOF; a missing } (P03) names the scene and the line of its {.
+- Report all syntax errors in one run, at most one per statement, and drop a new error at the same position as the previous one.
+- Implement P04–P08 as described in SPEC.md.
+
+Semantic analyzer (runs only when lexing and parsing found no errors)
+- Pass 1: insert every variable, character, item, scene and ending into one symbol table (rule 3 spans all kinds); report a duplicate at the second declaration with a hint naming the line of the first.
+- Pass 2: type-check var initializers in source order (rule 4), then walk every scene body, including both branches of every if. typeOf(expr) returns "int", "bool", "string" or "error"; when an operand's type is "error", report nothing more, so one mistake gives one message.
+- Build the scene graph from every choice and goto (D12), BFS from start for W14 and W15, and skip the BFS when E01 fires.
+- For an undefined name, add a hint when a declared name of the same kind is within edit distance 2: "there is a scene with a similar name: `river`".
+- Errors block Run; warnings allow it.
+
+Interpreter
+- State: variables, inventory (a set), current scene and path taken. Run a scene's statements in order, collect enabled choices (no guard, or guard true), and jump immediately on goto, using a loop for goto chains.
+- Raise R01–R03 as described in SPEC.md: stop the story cleanly with a runtime Diagnostic that carries line and col, and offer Restart.
+</phases>
+
+<interface>
+Aim: a first-time user can load an example, compile, read every phase's output and play the story without instructions. Plain, tidy styling is enough; spend the effort on clarity.
+- Toolbar: Examples dropdown with optgroups Valid, Boundary, Invalid – Lexical, Invalid – Syntax, Invalid – Semantic, Invalid – Runtime, each option named for what it demonstrates (e.g. "Invalid: goto to undefined scene"); Compile (Ctrl+Enter, shortcut shown on the button); Run; Reset (reloads the selected example, asking first if there are unsaved edits).
+- Left pane: CodeMirror editor with line numbers, StoryScript highlighting, and lint gutter markers and underlines filled on Compile rather than on every keystroke.
+- Right pane tabs: Tokens | AST | Symbol Table | Scene Graph | Problems (n) | Play.
+  - Tokens: table of #, Type, Lexeme, Line, Col.
+  - AST: nested <details>/<summary> tree showing node kind, key field and line, with Expand all and Collapse all.
+  - Symbol Table: Name, Kind, Type, Declared at, Used at (lines).
+  - Scene Graph: Mermaid flowchart with safe ids (s0, s1, ...) and quoted, escaped labels; endings drawn as a different shape and labelled with their type; the start scene labelled "start"; unreachable scenes dashed and labelled "(unreachable)"; edges labelled with the choice text or "goto"; securityLevel "strict". Under the diagram, a plain text list of edges.
+  - Problems: one row per Diagnostic with a severity icon plus the word, a phase badge, the code, Ln:Col, message, hint, and the source line with a ^^^ caret under the span.
+  - Play: scene text and dialogue, choices as numbered buttons (keys 1–9 also work), a side panel with current scene, variables, inventory and path taken, an ending screen with the ending type and Restart, and runtime errors as a banner with the line number.
+- Clicking a Problems, Tokens or AST row moves the editor cursor to that line and col and selects the span.
+- Phase strip above the tabs, e.g. "Lexer ✓ → Parser ✓ → Semantic ✗ 2 errors → Interpreter skipped".
+- Status bar: error and warning counts, cursor Ln/Col and autosave state; on success "Compiled: 6 scenes, 2 endings, 2 variables".
+- Pair every colour with an icon and a word, so meaning never depends on colour alone.
+- Empty and blocked states say what to do next: "Press Compile (Ctrl+Enter) to see tokens", "Fix 2 syntax errors to see the symbol table", "Run is disabled: fix 1 semantic error".
+- Autosave the editor to localStorage (debounced) and restore it on load.
+- Load the example files with import.meta.glob(..., { query: "?raw", import: "default", eager: true }), so the dropdown, the tests and the demo share the same files and the build stays a single file.
+</interface>
+
+<tests>
+- examples/ holds one small file per error code in SPEC.md, plus 3–4 valid stories (including the SPEC.md sample as the golden test) and 5–6 boundary stories, about 40 files in total. Each file starts with header comments:
+    # title: Invalid: goto to undefined scene
+    # expect: E02          (OK, one code, or several codes such as P01 P02)
+    # play: 2 1            (optional choice sequence)
+    # result: win          (optional: ending type reached, or a runtime code)
+- tests/examples.test.ts compiles every example and asserts exactly the expected codes and their lines (not message wording), then runs any play sequence through the interpreter with a fixed random function.
+- Each phase folder has focused unit tests: token streams with line/col, AST shapes, one test per SPEC rule, scripted interpreter paths.
+- Cover at least: empty file; header only; start naming an ending; comment on the last line with no newline; "Room #3" inside a string; scenery vs scene; keyword as a name; three syntax errors in different scenes reported in one run; missing } in scene 2 of 4; a < b < c; nesting past the limit; cascade check (one undefined variable used twice gives exactly one error); self-loop goto (R02); all guards false (W16, then R03); division by a variable holding 0 (R01); unary minus and negative random bounds.
+- npm run cases regenerates docs/TEST_CASES.md from real compiler output with columns ID | Category | File | Input (key line) | Expected | Actual | Pass. The Actual column always comes from running the compiler.
+</tests>
+
+<team_docs>
+- README.md: what StoryScript is; run with npm install && npm run dev; offline option (open dist/index.html); npm test; the folder layout; a 5-minute demo script (one valid story through every tab and played to an ending, two boundary cases, one invalid case per phase, then npm test).
+- docs/TEAM.md: phase ownership for 2 members (A: lexer, parser, Tokens and AST tabs; B: semantic analyzer, interpreter, Symbol Table, Scene Graph and Play tabs) and for 3 members (A: lexer and parser; B: semantic analyzer and scene graph; C: interpreter, UI shell and test harness); shared items (contracts, examples); the rule that each member writes tests for another member's phase. Then one "My part" sheet per role: purpose, input and output, key functions with file names, the algorithm in about five lines, one design decision and its alternative, the SPEC rules and codes it implements, and the example files that demonstrate it. Leave name slots for us.
+- CLAUDE.md, under 40 lines: the dev, test, typecheck, build and cases commands, the comment policy and the dependency rule.
+</team_docs>
+
+<milestones>
+Finish each milestone by running its check, pasting the exact commands and the last lines of their output as evidence, ticking it in PROGRESS.md, then stopping until we reply "next".
+M1 Scaffold and contracts: Vite vanilla-ts project, dependencies, .nvmrc, scripts (dev, build, preview, test = vitest run, typecheck = tsc --noEmit, cases), shared types, AST types, diagnostic helpers, the full examples/ corpus with headers, tests/examples.test.ts, and the empty page layout.
+   Check: npm install and npm run typecheck succeed; npm test runs (example tests fail until the phases exist); npm run dev serves the layout.
+M2 Lexer and Tokens tab.
+   Check: npx vitest run src/lexer passes; every invalid/lexical example gives exactly its codes; the sample program's token table shows correct line and col.
+M3 Parser, AST tab, Problems tab and editor markers.
+   Check: npx vitest run src/parser passes; every syntax example gives exactly its codes, including three errors in one run; clicking a problem selects the span in the editor.
+M4 Semantic analyzer, Symbol Table and Scene Graph tabs.
+   Check: npx vitest run src/semantic passes; every semantic example gives exactly its codes; the SPEC sample gives 0 errors and 0 warnings; the cascade example gives one error.
+M5 Interpreter and Play tab.
+   Check: npx vitest run src/interpreter passes; the three SPEC sample play-throughs end as listed in SPEC.md; runtime examples give R01, R02 and R03.
+M6 Usability pass and offline build: phase strip, status bar, empty and blocked states, autosave, keyboard shortcuts, then npm run build.
+   Check: npm test passes in full; dist/index.html opened from file:// compiles the sample, shows the scene graph and plays to an ending; save a screenshot of each tab to docs/screenshots/.
+M7 Documentation: README.md, docs/TEAM.md, docs/TEST_CASES.md through npm run cases, CLAUDE.md.
+   Check: from a fresh clone, npm ci, npm test and npm run build all succeed; every row in TEST_CASES.md passes.
+</milestones>
+
+<definition_of_done>
+- npm test and npm run typecheck pass; npm run build produces a single dist/index.html that works offline by double-click.
+- Every SPEC rule and error code has at least one example file and one test.
+- The SPEC sample compiles with 0 errors and 0 warnings and plays to each ending.
+- Invalid input never crashes or hangs the app; every problem appears as a phase-labelled diagnostic with line, col, a caret and, where possible, a hint.
+- The demo uses only dropdown examples, which are the same files the tests run.
+- README.md, docs/TEAM.md and docs/TEST_CASES.md describe the code as it actually is.
+</definition_of_done>
+
+<workflow>
+- Keep PROGRESS.md as the shared state: the milestone checklist, decisions made, known limitations and the next step. Read it first in any new session.
+- Work one milestone at a time and stop after each, because the member who owns that phase must review, understand and commit it before the next phase builds on it.
+</workflow>
+
+Read @SPEC.md and this prompt, then reply with a plan only: the file list, the contract types, the example files with their expected codes, the milestone order, and any spec gaps with suggested defaults. Wait for our approval before editing any file.

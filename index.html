@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StoryScript Compiler</title>
+  </head>
+  <body>
+    <header class="toolbar">
+      <strong class="app-name">StoryScript</strong>
+      <label>Example
+        <select id="examples"></select>
+      </label>
+      <button id="compile" type="button" title="Compile (Ctrl+Enter)">Compile <kbd>Ctrl+Enter</kbd></button>
+      <button id="run" type="button" disabled>Run</button>
+      <button id="reset" type="button">Reset</button>
+    </header>
+
+    <main class="workspace">
+      <section class="pane editor-pane" aria-label="Source code">
+        <div id="editor"></div>
+      </section>
+
+      <section class="pane output-pane" aria-label="Compiler output">
+        <div id="phase-strip" class="phase-strip">Lexer → Parser → Semantic → Interpreter</div>
+        <nav class="tabs" role="tablist">
+          <button type="button" role="tab" data-tab="tokens" class="active">Tokens</button>
+          <button type="button" role="tab" data-tab="ast">AST</button>
+          <button type="button" role="tab" data-tab="symbols">Symbol Table</button>
+          <button type="button" role="tab" data-tab="graph">Scene Graph</button>
+          <button type="button" role="tab" data-tab="problems">Problems (0)</button>
+          <button type="button" role="tab" data-tab="play">Play</button>
+        </nav>
+        <div class="tab-panels">
+          <div class="tab-panel" data-panel="tokens"></div>
+          <div class="tab-panel" data-panel="ast" hidden></div>
+          <div class="tab-panel" data-panel="symbols" hidden></div>
+          <div class="tab-panel" data-panel="graph" hidden></div>
+          <div class="tab-panel" data-panel="problems" hidden></div>
+          <div class="tab-panel" data-panel="play" hidden></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="status-bar">
+      <span id="status-left">Ready</span>
+      <span id="status-right"></span>
+    </footer>
+
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>
