@@ -28,7 +28,9 @@ export interface Example {
 }
 
 // Dropdown groups in display order, keyed by folder.
+// "Learn StoryScript" comes first: tiny programs, one feature each.
 export const CATEGORIES: { folder: string; label: string }[] = [
+  { folder: "learn", label: "Learn StoryScript" },
   { folder: "valid", label: "Valid" },
   { folder: "boundary", label: "Boundary" },
   { folder: "invalid/lexical", label: "Invalid – Lexical" },

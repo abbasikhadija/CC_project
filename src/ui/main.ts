@@ -114,7 +114,10 @@ function onEditorUpdate(docChanged: boolean, line: number, col: number): void {
     saveText = "Autosave: saving…";
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
-      const ok = store(SAVED_TEXT, editor.getText()) && store(SAVED_EXAMPLE, select.value);
+      // The example is saved by its file path, not its list position, so
+      // adding new example files never makes the page reopen the wrong one.
+      const example = EXAMPLES[Number(select.value)];
+      const ok = store(SAVED_TEXT, editor.getText()) && store(SAVED_EXAMPLE, example ? example.path : SAMPLE_PATH);
       saveText = ok ? "Autosave: saved" : "Autosave: off (browser storage blocked)";
       updateStatus();
     }, 500);
@@ -125,9 +128,9 @@ function onEditorUpdate(docChanged: boolean, line: number, col: number): void {
 // On start-up: restore the last text if there is one, else open the SPEC sample.
 function restoreOrOpenSample(): void {
   const savedText = load(SAVED_TEXT);
-  const savedExample = load(SAVED_EXAMPLE);
+  const savedIndex = EXAMPLES.findIndex((e) => e.path === load(SAVED_EXAMPLE));
   const sampleIndex = EXAMPLES.findIndex((e) => e.path === SAMPLE_PATH);
-  select.value = savedExample !== null && EXAMPLES[Number(savedExample)] ? savedExample : String(sampleIndex);
+  select.value = String(savedIndex >= 0 ? savedIndex : sampleIndex);
   if (savedText !== null) {
     editor.setText(savedText);
     saveText = "Autosave: restored your last text";

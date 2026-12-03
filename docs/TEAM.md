@@ -22,7 +22,7 @@ With 2 members, the UI shell (`main.ts`, `editor.ts`, `status.ts`, Problems tab)
 ## Shared by everyone
 
 - **Contracts** — `src/shared/types.ts` (Token, Diagnostic), `src/parser/ast.ts` (AST nodes), `CompileResult` in `src/compile.ts`, `View` in `src/interpreter/interpreter.ts`. Phases talk only through these, so a change to one needs all owners to agree.
-- **Examples** — `examples/` (46 files). Each member keeps the files for their own phase's error codes correct.
+- **Examples** — `examples/` (54 files, including the 8 "Learn StoryScript" programs). Each member keeps the files for their own phase's error codes correct.
 - **Decisions** — SPEC.md D1–D15 and PROGRESS.md G1–G32. Every member should be able to say which ones touch their phase.
 
 **Cross-testing rule:** each member writes tests for *another* member's phase (A tests the semantic analyzer, B tests the interpreter or parser, C tests the lexer). Finding a bug in someone else's phase is the best way to understand it, and it shows in the commit history.

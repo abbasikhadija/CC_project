@@ -22,14 +22,14 @@ Then open the address Vite prints (usually http://localhost:5173).
 ## Test it
 
 ```
-npm test            # 140 tests: unit tests for every phase + all 46 example files
+npm test            # 148 tests: unit tests for every phase + all 54 example files
 npm run typecheck   # TypeScript check, no output means no errors
 npm run cases       # regenerates docs/TEST_CASES.md from real compiler output
 ```
 
 ## Using the app
 
-1. Pick a file from **Example** (grouped into Valid, Boundary, Invalid – Lexical / Syntax / Semantic / Runtime) or type your own story.
+1. Pick a file from **Example** (grouped into Learn StoryScript, Valid, Boundary, Invalid – Lexical / Syntax / Semantic / Runtime) or type your own story. New to the language? Start with **Learn 1: Hello World** and work down to Learn 8: each is a few lines showing one feature.
 2. Press **Compile** (Ctrl+Enter). The phase strip shows how far compilation got, e.g. `Lexer ✓ → Parser ✗ 3 errors → Semantic – skipped → Interpreter – skipped`.
 3. Read the tabs: **Tokens**, **AST**, **Symbol Table**, **Scene Graph**, **Problems (n)**. Clicking a row in Tokens, AST or Problems selects that place in the editor; problems are also underlined in the editor with a marker in the gutter.
 4. Press **Run** (only enabled when there are no errors) and play in the **Play** tab with the buttons or keys 1–9.
@@ -51,7 +51,7 @@ src/compile.ts       runs the phases in order with the D13 gating, returns Compi
 src/examples.ts      loads examples/ for the dropdown and the tests
 src/ui/              main.ts, editor.ts, highlight.ts (colours only, not the lexer), views.ts,
                      graph.ts, play.ts, status.ts, style.css — the browser interface
-examples/            46 .story files with expectation headers (valid, boundary, invalid/*)
+examples/            54 .story files with expectation headers (learn, valid, boundary, invalid/*)
 tests/               examples.test.ts (runs every example), runExample.ts (shared harness)
 scripts/cases.ts     generator for docs/TEST_CASES.md
 docs/                TEST_CASES.md, TEAM.md, screenshots/
@@ -72,7 +72,7 @@ Use only the Example dropdown — these are the same files the tests run.
    - Syntax: *Invalid: three syntax errors in three scenes, one run* → P01, P02, P05 in one compile.
    - Semantic: *Invalid: goto to undefined scene* → E02; then *Invalid: one undefined variable used twice* → exactly one E04 with the hint "similar name: `gold`".
    - Runtime: *Runtime: goto loop with no player choice* → Run, choose 1 → R02 banner with the line; *Show line* jumps to the goto.
-4. **Tests (0.5 min).** In a terminal: `npm test` → 140 passed; open `docs/TEST_CASES.md` → 46 of 46 pass.
+4. **Tests (0.5 min).** In a terminal: `npm test` → 148 passed; open `docs/TEST_CASES.md` → 54 of 54 pass.
 
 ## Team
 
