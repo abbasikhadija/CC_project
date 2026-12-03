@@ -22,7 +22,7 @@ Then open the address Vite prints (usually http://localhost:5173).
 ## Test it
 
 ```
-npm test            # 139 tests: unit tests for every phase + all 45 example files
+npm test            # 140 tests: unit tests for every phase + all 46 example files
 npm run typecheck   # TypeScript check, no output means no errors
 npm run cases       # regenerates docs/TEST_CASES.md from real compiler output
 ```
@@ -51,7 +51,7 @@ src/compile.ts       runs the phases in order with the D13 gating, returns Compi
 src/examples.ts      loads examples/ for the dropdown and the tests
 src/ui/              main.ts, editor.ts, highlight.ts (colours only, not the lexer), views.ts,
                      graph.ts, play.ts, status.ts, style.css — the browser interface
-examples/            45 .story files with expectation headers (valid, boundary, invalid/*)
+examples/            46 .story files with expectation headers (valid, boundary, invalid/*)
 tests/               examples.test.ts (runs every example), runExample.ts (shared harness)
 scripts/cases.ts     generator for docs/TEST_CASES.md
 docs/                TEST_CASES.md, TEAM.md, screenshots/
@@ -72,7 +72,7 @@ Use only the Example dropdown — these are the same files the tests run.
    - Syntax: *Invalid: three syntax errors in three scenes, one run* → P01, P02, P05 in one compile.
    - Semantic: *Invalid: goto to undefined scene* → E02; then *Invalid: one undefined variable used twice* → exactly one E04 with the hint "similar name: `gold`".
    - Runtime: *Runtime: goto loop with no player choice* → Run, choose 1 → R02 banner with the line; *Show line* jumps to the goto.
-4. **Tests (0.5 min).** In a terminal: `npm test` → 139 passed; open `docs/TEST_CASES.md` → 45 of 45 pass.
+4. **Tests (0.5 min).** In a terminal: `npm test` → 140 passed; open `docs/TEST_CASES.md` → 46 of 46 pass.
 
 ## Team
 
